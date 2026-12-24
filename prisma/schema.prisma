@@ -1,0 +1,208 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model UserProfile {
+  id              Int      @id @default(1)
+  fullName        String   @default("")
+  email           String   @default("")
+  phone           String   @default("")
+  currentLocation String   @default("")
+  totalExperience String   @default("")
+  skillsJson      String   @default("[]")
+  preferredTitles String   @default("[]")
+  preferredLocations String @default("[]")
+  expectedSalary  String   @default("")
+  noticePeriod    String   @default("")
+  workPreference  String   @default("Any")
+  defaultResumeId Int?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+}
+
+model Resume {
+  id           Int             @id @default(autoincrement())
+  name         String
+  originalName String
+  filePath     String
+  mimeType     String
+  textContent  String          @default("")
+  parsedJson   String          @default("{}")
+  isDefault    Boolean         @default(false)
+  createdAt    DateTime        @default(now())
+  updatedAt    DateTime        @updatedAt
+  versions     ResumeVersion[]
+  matches      JobMatch[]
+  applications Application[]
+}
+
+model ResumeVersion {
+  id          Int      @id @default(autoincrement())
+  resumeId    Int
+  label       String
+  content     String   @default("")
+  filePath    String?
+  format      String   @default("text")
+  isCustomized Boolean @default(false)
+  jobId       Int?
+  createdAt   DateTime @default(now())
+  resume      Resume   @relation(fields: [resumeId], references: [id], onDelete: Cascade)
+  job         Job?     @relation(fields: [jobId], references: [id])
+}
+
+model JobSource {
+  id        Int      @id @default(autoincrement())
+  key       String   @unique
+  name      String
+  type      String   // api | manual | public
+  enabled   Boolean  @default(true)
+  configJson String  @default("{}")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  jobs      Job[]
+}
+
+model Job {
+  id                 Int        @id @default(autoincrement())
+  externalId         String?
+  sourceId           Int
+  sourceName         String
+  title              String
+  company            String     @default("")
+  location           String     @default("")
+  description        String     @default("")
+  requiredSkillsJson String     @default("[]")
+  experienceRequired String     @default("")
+  salary             String     @default("")
+  employmentType     String     @default("")
+  postedDate         DateTime?
+  url                String
+  dateDiscovered     DateTime   @default(now())
+  expiresAt          DateTime?
+  isExpired          Boolean    @default(false)
+  rawJson            String     @default("{}")
+  createdAt          DateTime   @default(now())
+  updatedAt          DateTime   @updatedAt
+  source             JobSource  @relation(fields: [sourceId], references: [id])
+  skills             JobSkill[]
+  saved              SavedJob[]
+  matches            JobMatch[]
+  applications       Application[]
+  documents          ApplicationDocument[]
+  resumeVersions     ResumeVersion[]
+
+  @@unique([sourceName, url])
+  @@index([title])
+  @@index([company])
+  @@index([dateDiscovered])
+}
+
+model JobSkill {
+  id    Int    @id @default(autoincrement())
+  jobId Int
+  name  String
+  job   Job    @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  @@index([name])
+}
+
+model SavedJob {
+  id        Int      @id @default(autoincrement())
+  jobId     Int      @unique
+  notes     String   @default("")
+  createdAt DateTime @default(now())
+  job       Job      @relation(fields: [jobId], references: [id], onDelete: Cascade)
+}
+
+model JobMatch {
+  id                   Int      @id @default(autoincrement())
+  jobId                Int
+  resumeId             Int
+  overallScore         Int
+  matchedSkillsJson    String   @default("[]")
+  missingSkillsJson    String   @default("[]")
+  partialSkillsJson    String   @default("[]")
+  experienceScore      Int      @default(0)
+  explanation          String   @default("")
+  detailsJson          String   @default("{}")
+  createdAt            DateTime @default(now())
+  job                  Job      @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  resume               Resume   @relation(fields: [resumeId], references: [id], onDelete: Cascade)
+
+  @@unique([jobId, resumeId])
+  @@index([overallScore])
+}
+
+model Application {
+  id             Int      @id @default(autoincrement())
+  jobId          Int      @unique
+  resumeId       Int?
+  status         String   @default("Interested")
+  appliedDate    DateTime?
+  interviewDate  DateTime?
+  followUpDate   DateTime?
+  notes          String   @default("")
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  job            Job      @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  resume         Resume?  @relation(fields: [resumeId], references: [id])
+  documents      ApplicationDocument[]
+  noteEntries    ApplicationNote[]
+}
+
+model ApplicationDocument {
+  id            Int      @id @default(autoincrement())
+  applicationId Int?
+  jobId         Int?
+  type          String   // resume | cover_letter | answer
+  title         String
+  content       String   @default("")
+  filePath      String?
+  createdAt     DateTime @default(now())
+  application   Application? @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  job           Job?         @relation(fields: [jobId], references: [id])
+}
+
+model ApplicationNote {
+  id            Int      @id @default(autoincrement())
+  applicationId Int
+  content       String
+  createdAt     DateTime @default(now())
+  application   Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+}
+
+model SearchPreference {
+  id             Int      @id @default(autoincrement())
+  name           String   @default("Default")
+  jobTitlesJson  String   @default("[]")
+  locationsJson  String   @default("[]")
+  skillsJson     String   @default("[]")
+  minMatchScore  Int      @default(60)
+  remoteOnly     Boolean  @default(false)
+  frequency      String   @default("manual") // manual | daily
+  enabled        Boolean  @default(false)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+}
+
+model SearchHistory {
+  id          Int      @id @default(autoincrement())
+  queryJson   String
+  resultsCount Int     @default(0)
+  createdAt   DateTime @default(now())
+}
+
+model Notification {
+  id        Int      @id @default(autoincrement())
+  type      String
+  title     String
+  message   String
+  isRead    Boolean  @default(false)
+  metaJson  String   @default("{}")
+  createdAt DateTime @default(now())
+}
